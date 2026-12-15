@@ -1,25 +1,107 @@
-import { generatePassphrase } from "./generator.js";
+import { generatePassphrase, generateTraditionalPassword } from "./generator.js";
+
+const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
+const themeToggleButton = document.getElementById("theme-toggle");
+
+const tabMemorable = document.getElementById("tab-memorable");
+const tabTraditional = document.getElementById("tab-traditional");
+const memorableForm = document.getElementById("memorable-form");
+const traditionalForm = document.getElementById("traditional-form");
 
 const outputElement = document.getElementById("passphrase-output");
-const strengthFill = document.getElementById("strength-fill");
+const ledBars = document.getElementById("led-bars");
 const strengthLabel = document.getElementById("strength-label");
 const entropyValue = document.getElementById("entropy-value");
 const lengthValue = document.getElementById("length-value");
 const regenerateButton = document.getElementById("regenerate-button");
-const optionsForm = document.getElementById("options-form");
 
 const wordCountInput = document.getElementById("word-count");
 const wordCountValue = document.getElementById("word-count-value");
-const uppercaseSelect = document.getElementById("uppercase-select");
-const separatorSelect = document.getElementById("separator-select");
+const upperBar = document.getElementById("upper-bar");
+const sepBar = document.getElementById("sep-bar");
 const customSeparatorInput = document.getElementById("custom-separator");
 const includeNumberInput = document.getElementById("include-number-word");
-const numberOptionsRow = document.getElementById("number-options-row");
-const numberLengthSelect = document.getElementById("number-length-select");
-const numberPositionSelect = document.getElementById("number-position-select");
+const numberPills = document.getElementById("number-pills");
+const digitsBar = document.getElementById("digits-bar");
+const posBar = document.getElementById("pos-bar");
+
+const tradLengthInput = document.getElementById("trad-length");
+const tradLengthValue = document.getElementById("trad-length-value");
+const tradUpperInput = document.getElementById("trad-upper");
+const tradLowerInput = document.getElementById("trad-lower");
+const tradNumbersInput = document.getElementById("trad-numbers");
+const tradSymbolsInput = document.getElementById("trad-symbols");
+const tradAmbiguousInput = document.getElementById("trad-ambiguous");
 
 const copyTimers = new WeakMap();
+const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const systemDarkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+
 let lastAnnouncement = "";
+let swapTimerId = 0;
+
+const state = {
+  mode: "memorable",
+  wordCount: 4,
+  upperSetting: "random",
+  separatorPreset: "-",
+  includeNumberWord: true,
+  numberLengthMode: "random",
+  numberPosition: "random",
+  tradLength: 20,
+  tradUpper: true,
+  tradLower: true,
+  tradNumbers: true,
+  tradSymbols: true,
+  tradAmbiguous: false,
+};
+
+function readStoredTheme() {
+  try {
+    const value = localStorage.getItem("color-scheme");
+    return value === "light" || value === "dark" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function applyColorScheme(value) {
+  if (!colorSchemeMeta) {
+    return;
+  }
+  colorSchemeMeta.content = value === "light" || value === "dark" ? value : "light dark";
+}
+
+function toggleColorScheme() {
+  const stored = readStoredTheme();
+  const systemScheme = systemDarkQuery.matches ? "dark" : "light";
+  const renderedScheme = stored ?? systemScheme;
+  const targetScheme = renderedScheme === "dark" ? "light" : "dark";
+
+  if (targetScheme === systemScheme) {
+    try {
+      localStorage.removeItem("color-scheme");
+    } catch {
+      // Apply in memory even when storage is blocked
+    }
+    applyColorScheme(null);
+  } else {
+    try {
+      localStorage.setItem("color-scheme", targetScheme);
+    } catch {
+      // Apply in memory even when storage is blocked
+    }
+    applyColorScheme(targetScheme);
+  }
+}
+
+window.addEventListener("storage", (event) => {
+  if (event.key === "color-scheme") {
+    applyColorScheme(readStoredTheme());
+  }
+});
+
+themeToggleButton.addEventListener("click", toggleColorScheme);
 
 function syncSliderVariables(slider) {
   slider.style.setProperty("--attr-min", slider.min || "0");
@@ -27,89 +109,78 @@ function syncSliderVariables(slider) {
   slider.style.setProperty("--control-value", slider.value);
 }
 
-function rebuildUppercaseOptions(wordCount) {
-  const previousValue = uppercaseSelect.value;
-  uppercaseSelect.textContent = "";
-
-  const entries = [{ value: "random", label: "Aleatoria" }];
-  for (let count = 1; count <= wordCount; count += 1) {
-    let label = `${count} palabras`;
-    if (count === 1) {
-      label = "1 palabra";
-    } else if (count === wordCount) {
-      label = `Todas (${wordCount})`;
-    }
-    entries.push({ value: `count:${count}`, label });
-  }
-  entries.push({ value: "initials", label: "Solo iniciales" });
-  entries.push({ value: "none", label: "Ninguna" });
-
-  const fragment = document.createDocumentFragment();
-  for (const entry of entries) {
-    const option = document.createElement("option");
-    option.value = entry.value;
-    option.textContent = entry.label;
-    fragment.append(option);
-  }
-  uppercaseSelect.append(fragment);
-
-  if (previousValue.startsWith("count:")) {
-    const previousCount = Number.parseInt(previousValue.slice(6), 10);
-    const clampedCount = Math.max(1, Math.min(wordCount, previousCount));
-    uppercaseSelect.value = `count:${clampedCount}`;
-  } else if (entries.some((entry) => entry.value === previousValue)) {
-    uppercaseSelect.value = previousValue;
-  } else {
-    uppercaseSelect.value = "random";
+function setPressedButton(container, dataAttr, activeValue) {
+  for (const button of container.querySelectorAll("button")) {
+    button.setAttribute("aria-pressed", String(button.dataset[dataAttr] === activeValue));
   }
 }
 
-function readFormOptions() {
-  const wordCount = Number.parseInt(wordCountInput.value, 10);
-  const uppercaseSetting = uppercaseSelect.value;
+function syncUpperCountButtons() {
+  const button3 = upperBar.querySelector('button[data-upper="count:3"]');
+  if (button3) {
+    button3.hidden = state.wordCount <= 3;
+    if (button3.hidden && state.upperSetting === "count:3") {
+      state.upperSetting = "all";
+      setPressedButton(upperBar, "upper", state.upperSetting);
+    }
+  }
+}
 
-  let uppercaseMode = uppercaseSetting;
+function setMode(mode) {
+  state.mode = mode === "traditional" ? "traditional" : "memorable";
+  const isMemorable = state.mode === "memorable";
+  tabMemorable.setAttribute("aria-selected", String(isMemorable));
+  tabTraditional.setAttribute("aria-selected", String(!isMemorable));
+  memorableForm.hidden = !isMemorable;
+  traditionalForm.hidden = isMemorable;
+  syncSliderVariables(wordCountInput);
+  syncSliderVariables(tradLengthInput);
+  regenerate(true);
+}
+
+function buildMemorableOptions() {
+  let uppercaseMode = state.upperSetting;
   let uppercaseCount = 1;
-  if (uppercaseSetting.startsWith("count:")) {
+
+  if (state.upperSetting === "all") {
     uppercaseMode = "count";
-    uppercaseCount = Number.parseInt(uppercaseSetting.slice(6), 10);
+    uppercaseCount = state.wordCount;
+  } else if (state.upperSetting.startsWith("count:")) {
+    uppercaseMode = "count";
+    uppercaseCount = Number.parseInt(state.upperSetting.slice(6), 10);
   }
 
-  const separatorPreset = separatorSelect.value;
   let separatorMode = "fixed";
   let separator = "-";
-
-  if (separatorPreset === "random-symbol") {
+  if (state.separatorPreset === "random-symbol") {
     separatorMode = "random-symbol";
-  } else if (separatorPreset === "custom") {
+  } else if (state.separatorPreset === "custom") {
     separator = customSeparatorInput.value;
   } else {
-    separator = separatorPreset;
+    separator = state.separatorPreset;
   }
 
   return {
-    wordCount,
+    wordCount: state.wordCount,
     uppercaseMode,
     uppercaseCount,
     separatorMode,
     separator,
-    includeNumberWord: includeNumberInput.checked,
-    numberLengthMode: numberLengthSelect.value,
-    numberPosition: numberPositionSelect.value,
+    includeNumberWord: state.includeNumberWord,
+    numberLengthMode: state.numberLengthMode,
+    numberPosition: state.numberPosition,
   };
 }
 
-function syncControlState() {
-  const wordCount = Number.parseInt(wordCountInput.value, 10);
-  wordCountValue.textContent = String(wordCount);
-  wordCountInput.setAttribute("aria-valuetext", `${wordCount} palabras`);
-  syncSliderVariables(wordCountInput);
-
-  rebuildUppercaseOptions(wordCount);
-
-  const isCustomSeparator = separatorSelect.value === "custom";
-  customSeparatorInput.hidden = !isCustomSeparator;
-  numberOptionsRow.hidden = !includeNumberInput.checked;
+function buildTraditionalOptions() {
+  return {
+    length: state.tradLength,
+    includeUppercase: state.tradUpper,
+    includeLowercase: state.tradLower,
+    includeNumbers: state.tradNumbers,
+    includeSymbols: state.tradSymbols,
+    excludeAmbiguous: state.tradAmbiguous,
+  };
 }
 
 function renderPassphraseTokens(tokens) {
@@ -138,15 +209,45 @@ function renderResult(result) {
   entropyValue.textContent = `${formattedBits} bits`;
   lengthValue.textContent = `${result.characterCount} car.`;
 
-  const meterPercent = Math.max(18, Math.min(100, Math.round((result.entropyBits / 100) * 100)));
-  strengthFill.style.inlineSize = `${meterPercent}%`;
-  strengthFill.dataset.level = result.strength.level;
+  ledBars.dataset.level = result.strength.level;
+  const litBars = Math.max(1, Math.min(5, Math.round(result.entropyBits / 18)));
+  ledBars.querySelectorAll("i").forEach((bar, index) => {
+    bar.classList.toggle("off", index >= litBars);
+  });
 }
 
-function regenerate() {
-  syncControlState();
-  const result = generatePassphrase(readFormOptions());
-  renderResult(result);
+function syncUI() {
+  wordCountValue.textContent = String(state.wordCount);
+  wordCountInput.setAttribute("aria-valuetext", `${state.wordCount} palabras`);
+  syncSliderVariables(wordCountInput);
+  syncUpperCountButtons();
+
+  customSeparatorInput.hidden = state.separatorPreset !== "custom";
+  numberPills.hidden = !state.includeNumberWord;
+
+  tradLengthValue.textContent = String(state.tradLength);
+  tradLengthInput.setAttribute("aria-valuetext", `${state.tradLength} caracteres`);
+  syncSliderVariables(tradLengthInput);
+}
+
+function regenerate(animate = false) {
+  syncUI();
+  const result =
+    state.mode === "traditional"
+      ? generateTraditionalPassword(buildTraditionalOptions())
+      : generatePassphrase(buildMemorableOptions());
+
+  clearTimeout(swapTimerId);
+  if (animate && !prefersReducedMotion.matches) {
+    outputElement.classList.add("swapping");
+    swapTimerId = setTimeout(() => {
+      renderResult(result);
+      outputElement.classList.remove("swapping");
+    }, 90);
+  } else {
+    outputElement.classList.remove("swapping");
+    renderResult(result);
+  }
 }
 
 function legacyCopy(text) {
@@ -234,21 +335,98 @@ if (!("CommandEvent" in window)) {
   });
 }
 
-regenerateButton.addEventListener("click", regenerate);
-optionsForm.addEventListener("input", (event) => {
-  if (event.target.matches('input[type="range"], input[type="text"]')) {
-    regenerate();
-  }
+tabMemorable.addEventListener("click", () => setMode("memorable"));
+tabTraditional.addEventListener("click", () => setMode("traditional"));
+
+wordCountInput.addEventListener("input", () => {
+  state.wordCount = Number.parseInt(wordCountInput.value, 10);
+  regenerate(false);
 });
-optionsForm.addEventListener("change", (event) => {
-  if (event.target.matches('select, input[type="checkbox"]')) {
-    regenerate();
+
+upperBar.addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  state.upperSetting = button.dataset.upper;
+  setPressedButton(upperBar, "upper", state.upperSetting);
+  regenerate(true);
+});
+
+sepBar.addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  state.separatorPreset = button.dataset.sep;
+  setPressedButton(sepBar, "sep", state.separatorPreset);
+  regenerate(true);
+  if (state.separatorPreset === "custom") {
+    customSeparatorInput.focus();
+    customSeparatorInput.select();
   }
 });
 
-optionsForm.addEventListener("submit", (event) => {
+customSeparatorInput.addEventListener("input", () => regenerate(false));
+
+includeNumberInput.addEventListener("change", () => {
+  state.includeNumberWord = includeNumberInput.checked;
+  regenerate(true);
+});
+
+digitsBar.addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  state.numberLengthMode = button.dataset.digits;
+  setPressedButton(digitsBar, "digits", state.numberLengthMode);
+  regenerate(true);
+});
+
+posBar.addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  state.numberPosition = button.dataset.pos;
+  setPressedButton(posBar, "pos", state.numberPosition);
+  regenerate(true);
+});
+
+tradLengthInput.addEventListener("input", () => {
+  state.tradLength = Number.parseInt(tradLengthInput.value, 10);
+  regenerate(false);
+});
+
+function enforceAtLeastOneTraditionalSet(changedInput) {
+  const activeCount = [tradUpperInput, tradLowerInput, tradNumbersInput, tradSymbolsInput].filter(
+    (input) => input.checked
+  ).length;
+  if (activeCount === 0) {
+    changedInput.checked = true;
+  }
+  state.tradUpper = tradUpperInput.checked;
+  state.tradLower = tradLowerInput.checked;
+  state.tradNumbers = tradNumbersInput.checked;
+  state.tradSymbols = tradSymbolsInput.checked;
+  regenerate(true);
+}
+
+tradUpperInput.addEventListener("change", () => enforceAtLeastOneTraditionalSet(tradUpperInput));
+tradLowerInput.addEventListener("change", () => enforceAtLeastOneTraditionalSet(tradLowerInput));
+tradNumbersInput.addEventListener("change", () => enforceAtLeastOneTraditionalSet(tradNumbersInput));
+tradSymbolsInput.addEventListener("change", () => enforceAtLeastOneTraditionalSet(tradSymbolsInput));
+tradAmbiguousInput.addEventListener("change", () => {
+  state.tradAmbiguous = tradAmbiguousInput.checked;
+  regenerate(true);
+});
+
+regenerateButton.addEventListener("click", () => {
+  regenerateButton.classList.toggle("spun");
+  regenerate(true);
+});
+
+memorableForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  regenerate();
+  regenerate(true);
 });
 
-regenerate();
+traditionalForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  regenerate(true);
+});
+
+regenerate(false);

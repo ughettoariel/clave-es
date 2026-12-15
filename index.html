@@ -4,17 +4,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
+  <script src="./src/theme-init.js"></script>
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';"
+    content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';"
   >
   <meta name="referrer" content="no-referrer">
   <meta
     name="description"
-    content="Generador local de contraseñas memorables en español con 16.384 palabras, bloque numérico de 4 a 6 dígitos y aleatoriedad criptográfica."
+    content="Generador local de contraseñas memorables en español con 16.384 palabras, bloque numérico de 4 a 6 dígitos, modo tradicional y modo noche."
   >
   <title>ClaveES: Generador de contraseñas memorables en español</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+    rel="stylesheet"
+  >
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./src/app.js"></script>
 </head>
@@ -22,84 +29,127 @@
   <header class="site-header">
     <div class="header-inner">
       <a class="brand" href="./">
-        <svg class="brand-mark" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <svg class="brand-mark" width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="M7.5 10.5V8a4.5 4.5 0 0 1 9 0v2.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
           <rect x="5" y="10.5" width="14" height="10" rx="2.5" stroke="currentColor" stroke-width="2.1"/>
-          <circle cx="12" cy="15.5" r="1.5" fill="currentColor"/>
+          <circle cx="12" cy="15.5" r="1.4" fill="currentColor"/>
         </svg>
         <span class="brand-name">ClaveES</span>
       </a>
-      <a
-        class="repo-link"
-        href="https://github.com/ughettoariel/clave-es"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        Código en GitHub
-      </a>
+
+      <div class="header-actions">
+        <button type="button" id="theme-toggle" class="theme-toggle">
+          <span class="theme-option theme-to-dark">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>Modo noche</span>
+          </span>
+          <span class="theme-option theme-to-light">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="2"/>
+              <path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <span>Modo claro</span>
+          </span>
+        </button>
+
+        <a
+          class="repo-link"
+          href="https://github.com/ughettoariel/clave-es"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          GitHub
+        </a>
+      </div>
     </div>
   </header>
 
   <main class="stage-canvas">
     <div class="stage-grid">
-      <section class="editorial" aria-label="Presentación">
-        <h1>Fácil de recordar. Difícil de adivinar.</h1>
-        <p class="editorial-copy">
-          Genera contraseñas memorables en español con palabras cotidianas sin tildes ni ñ, separador configurable y un bloque numérico de 4 a 6 dígitos.
+      <section class="hero-copy" aria-label="Presentación">
+        <h1>Fácil de recordar. Imposible de adivinar.</h1>
+        <p class="hero-lead">
+          Genera contraseñas memorables con palabras cotidianas en español sin tildes ni ñ, divisores configurables y un bloque numérico de 4 a 6 dígitos.
         </p>
-        <p class="editorial-note">
-          16.384 palabras (14 bits por palabra) · Generación local con Web Crypto API · Sin conexiones externas.
+        <p class="hero-specs">
+          16.384 palabras (14 bits cada una) · Web Crypto API · 100% local sin conexiones salientes
         </p>
       </section>
 
       <section class="generator-card" aria-label="Generador de contraseñas">
-        <form id="options-form" class="card-form" novalidate>
-          <p class="section-label">Personaliza la nueva contraseña</p>
+        <div class="mode-switcher" role="tablist" aria-label="Tipo de contraseña">
+          <button
+            type="button"
+            role="tab"
+            id="tab-memorable"
+            class="mode-tab"
+            aria-selected="true"
+            aria-controls="memorable-form"
+            data-mode="memorable"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.8 10.6c.7.6 1.3 1.5 1.5 2.4h4.6c.2-.9.8-1.8 1.5-2.4A6 6 0 0 0 12 3Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>Memorable</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-traditional"
+            class="mode-tab"
+            aria-selected="false"
+            aria-controls="traditional-form"
+            data-mode="traditional"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>Tradicional</span>
+          </button>
+        </div>
 
-          <div class="slider-row">
-            <label for="word-count">Palabras</label>
-            <input
-              type="range"
-              id="word-count"
-              name="wordCount"
-              min="3"
-              max="8"
-              step="1"
-              value="4"
-              aria-valuetext="4 palabras"
-            >
-            <output id="word-count-value" class="count-pill" for="word-count">4</output>
+        <form id="memorable-form" class="card-panel" role="tabpanel" aria-labelledby="tab-memorable" novalidate>
+          <div class="card-section">
+            <div class="slider-line">
+              <label for="word-count">Palabras</label>
+              <input
+                type="range"
+                id="word-count"
+                name="wordCount"
+                min="3"
+                max="8"
+                step="1"
+                value="4"
+                aria-valuetext="4 palabras"
+              >
+              <output id="word-count-value" class="num-badge" for="word-count">4</output>
+            </div>
           </div>
 
-          <div class="select-grid">
-            <div class="field">
-              <label for="uppercase-select">Mayúsculas</label>
-              <select id="uppercase-select" name="uppercaseSetting">
-                <option value="random" selected>Aleatoria</option>
-                <option value="count:1">1 palabra</option>
-                <option value="count:2">2 palabras</option>
-                <option value="count:3">3 palabras</option>
-                <option value="count:4">Todas (4)</option>
-                <option value="initials">Solo iniciales</option>
-                <option value="none">Ninguna</option>
-              </select>
+          <div class="card-section stacked-controls">
+            <div>
+              <div class="row-head">
+                <span class="row-title">Mayúsculas</span>
+              </div>
+              <div class="key-bar" id="upper-bar" role="group" aria-label="Modo de mayúsculas">
+                <button class="key-btn" type="button" data-upper="random" aria-pressed="true">Azar</button>
+                <button class="key-btn" type="button" data-upper="count:1" aria-pressed="false">1</button>
+                <button class="key-btn" type="button" data-upper="count:2" aria-pressed="false">2</button>
+                <button class="key-btn" type="button" data-upper="count:3" aria-pressed="false">3</button>
+                <button class="key-btn" type="button" data-upper="all" aria-pressed="false">Todas</button>
+                <button class="key-btn" type="button" data-upper="initials" aria-pressed="false">Ini</button>
+                <button class="key-btn" type="button" data-upper="none" aria-pressed="false">No</button>
+              </div>
             </div>
 
-            <div class="field">
-              <label for="separator-select">Separador</label>
-              <div class="separator-wrap">
-                <select id="separator-select" name="separatorPreset">
-                  <option value="-" selected>Guion (-)</option>
-                  <option value="_">Guion bajo (_)</option>
-                  <option value=".">Punto (.)</option>
-                  <option value=" ">Espacio</option>
-                  <option value="random-symbol">Símbolos al azar</option>
-                  <option value="custom">Otro</option>
-                </select>
+            <div>
+              <div class="row-head">
+                <span class="row-title">Símbolo divisor</span>
                 <input
                   type="text"
                   id="custom-separator"
-                  name="customSeparator"
                   class="custom-sep-input"
                   maxlength="1"
                   value="#"
@@ -109,43 +159,102 @@
                   hidden
                 >
               </div>
+              <div class="key-bar" id="sep-bar" role="group" aria-label="Símbolo divisor de palabras">
+                <button class="key-btn mono-key" type="button" data-sep="-" aria-pressed="true">-</button>
+                <button class="key-btn mono-key" type="button" data-sep="_" aria-pressed="false">_</button>
+                <button class="key-btn mono-key" type="button" data-sep="." aria-pressed="false">.</button>
+                <button class="key-btn mono-key" type="button" data-sep=" " aria-pressed="false" aria-label="Espacio">␣</button>
+                <button class="key-btn" type="button" data-sep="random-symbol" aria-pressed="false">Al azar</button>
+                <button class="key-btn" type="button" data-sep="custom" aria-pressed="false">Otro</button>
+              </div>
             </div>
           </div>
 
-          <div class="number-row">
-            <label class="switch-label" for="include-number-word">
-              <span>Números</span>
-              <input
-                type="checkbox"
-                id="include-number-word"
-                name="includeNumberWord"
-                class="pill-switch"
-                role="switch"
-                checked
-              >
-            </label>
+          <div class="card-section">
+            <div class="num-row">
+              <label class="switch-wrap" for="include-number-word">
+                <span>Bloque numérico</span>
+                <input
+                  type="checkbox"
+                  id="include-number-word"
+                  class="pill-switch"
+                  role="switch"
+                  checked
+                >
+              </label>
 
-            <div id="number-options-row" class="number-inline-controls">
-              <select id="number-length-select" name="numberLengthMode" aria-label="Cantidad de dígitos">
-                <option value="random" selected>4 a 6 dígitos</option>
-                <option value="4">4 dígitos</option>
-                <option value="5">5 dígitos</option>
-                <option value="6">6 dígitos</option>
-              </select>
-              <select id="number-position-select" name="numberPosition" aria-label="Ubicación del bloque numérico">
-                <option value="random" selected>Posición al azar</option>
-                <option value="start">Al inicio</option>
-                <option value="end">Al final</option>
-              </select>
+              <div id="number-pills" class="mini-pills">
+                <div class="mini-group" id="digits-bar" role="group" aria-label="Cantidad de dígitos">
+                  <button class="mini-btn" type="button" data-digits="random" aria-pressed="true">4–6 díg.</button>
+                  <button class="mini-btn" type="button" data-digits="4" aria-pressed="false">4</button>
+                  <button class="mini-btn" type="button" data-digits="5" aria-pressed="false">5</button>
+                  <button class="mini-btn" type="button" data-digits="6" aria-pressed="false">6</button>
+                </div>
+                <div class="mini-group" id="pos-bar" role="group" aria-label="Ubicación del número">
+                  <button class="mini-btn" type="button" data-pos="random" aria-pressed="true">Azar</button>
+                  <button class="mini-btn" type="button" data-pos="start" aria-pressed="false">Inicio</button>
+                  <button class="mini-btn" type="button" data-pos="end" aria-pressed="false">Fin</button>
+                </div>
+              </div>
             </div>
           </div>
         </form>
 
-        <div class="result-block">
-          <div class="result-head">
-            <span class="section-label">Contraseña generada</span>
-            <span class="metrics-inline" aria-live="polite">
-              <strong id="strength-label">Fuerte</strong>
+        <form id="traditional-form" class="card-panel" role="tabpanel" aria-labelledby="tab-traditional" hidden novalidate>
+          <div class="card-section">
+            <div class="slider-line">
+              <label for="trad-length">Caracteres</label>
+              <input
+                type="range"
+                id="trad-length"
+                name="length"
+                min="8"
+                max="64"
+                step="1"
+                value="20"
+                aria-valuetext="20 caracteres"
+              >
+              <output id="trad-length-value" class="num-badge" for="trad-length">20</output>
+            </div>
+          </div>
+
+          <div class="card-section">
+            <div class="toggle-grid">
+              <label class="switch-wrap" for="trad-upper">
+                <span>Mayúsculas</span>
+                <input type="checkbox" id="trad-upper" class="pill-switch" role="switch" checked>
+              </label>
+              <label class="switch-wrap" for="trad-lower">
+                <span>Minúsculas</span>
+                <input type="checkbox" id="trad-lower" class="pill-switch" role="switch" checked>
+              </label>
+              <label class="switch-wrap" for="trad-numbers">
+                <span>Números</span>
+                <input type="checkbox" id="trad-numbers" class="pill-switch" role="switch" checked>
+              </label>
+              <label class="switch-wrap" for="trad-symbols">
+                <span>Símbolos</span>
+                <input type="checkbox" id="trad-symbols" class="pill-switch" role="switch" checked>
+              </label>
+            </div>
+          </div>
+
+          <div class="card-section">
+            <label class="switch-wrap" for="trad-ambiguous">
+              <span>Evitar ambiguos (0, O, 1, l, I)</span>
+              <input type="checkbox" id="trad-ambiguous" class="pill-switch" role="switch">
+            </label>
+          </div>
+        </form>
+
+        <div class="pass-chamber">
+          <div class="pass-meta">
+            <span class="pass-meta-label">Contraseña generada</span>
+            <span class="strength-cluster" aria-live="polite">
+              <span class="led-bars" id="led-bars" aria-hidden="true">
+                <i></i><i></i><i></i><i></i><i></i>
+              </span>
+              <span id="strength-label">Fuerte</span>
               <span aria-hidden="true">·</span>
               <span id="entropy-value">77,1 bits</span>
               <span aria-hidden="true">·</span>
@@ -153,39 +262,41 @@
             </span>
           </div>
 
-          <div class="passphrase-box">
-            <output
-              id="passphrase-output"
-              class="passphrase-output"
-              aria-live="polite"
-              aria-label="Contraseña generada"
-            ></output>
-            <div class="strength-bar" aria-hidden="true">
-              <div id="strength-fill" class="strength-fill"></div>
-            </div>
-          </div>
+          <output
+            id="passphrase-output"
+            class="passphrase-output"
+            aria-live="polite"
+            aria-label="Contraseña generada"
+          ></output>
+        </div>
 
-          <div class="card-actions">
-            <span class="copy">
-              <button
-                type="button"
-                id="copy-button"
-                class="copy-button"
-                command="--copy"
-                commandfor="passphrase-output"
-              >
-                <svg class="icon-check" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M5 12.5 9.5 17 19 7.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-                <span>Copia la contraseña</span>
-              </button>
-              <span class="copy-tip" role="status"></span>
-            </span>
-
-            <button type="button" id="regenerate-button" class="outline-button">
-              Actualiza la contraseña
+        <div class="action-row">
+          <span class="copy">
+            <button
+              type="button"
+              id="copy-button"
+              class="copy-button"
+              command="--copy"
+              commandfor="passphrase-output"
+            >
+              <svg class="icon-copy" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" stroke-width="2"/>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <svg class="icon-check" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M5 12.5 9.5 17 19 7.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Copia la contraseña</span>
             </button>
-          </div>
+            <span class="copy-tip" role="status"></span>
+          </span>
+
+          <button type="button" id="regenerate-button" class="outline-button">
+            <svg class="spin-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5M20 4v4.5h-4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>Actualiza</span>
+          </button>
         </div>
       </section>
     </div>

@@ -38,9 +38,9 @@ jobs:
         uses: actions/checkout@v4
       - name: Prepare static site artifact
         run: |
-          mkdir -p _site/src
+          mkdir -p _site
           cp index.html styles.css favicon.svg _site/
-          cp src/app.js src/generator.js src/wordlist-es.js _site/src/
+          cp -r src _site/src
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact

@@ -20,6 +20,18 @@ export const MAX_WORD_COUNT = 8;
 export const MIN_NUMBER_DIGITS = 4;
 export const MAX_NUMBER_DIGITS = 6;
 
+export const MIN_TRADITIONAL_LENGTH = 8;
+export const MAX_TRADITIONAL_LENGTH = 64;
+
+export const TRADITIONAL_CHARSETS = Object.freeze({
+  uppercase: "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+  lowercase: "abcdefghijklmnopqrstuvwxyz",
+  numbers: "0123456789",
+  symbols: "!@#$%&*+-=?_",
+});
+
+const AMBIGUOUS_CHARACTERS = new Set(["0", "O", "o", "1", "l", "I"]);
+
 export const DEFAULT_OPTIONS = Object.freeze({
   wordCount: 4,
   uppercaseMode: "random",
@@ -29,6 +41,15 @@ export const DEFAULT_OPTIONS = Object.freeze({
   includeNumberWord: true,
   numberLengthMode: "random",
   numberPosition: "random",
+});
+
+export const DEFAULT_TRADITIONAL_OPTIONS = Object.freeze({
+  length: 20,
+  includeUppercase: true,
+  includeLowercase: true,
+  includeNumbers: true,
+  includeSymbols: true,
+  excludeAmbiguous: false,
 });
 
 const VALID_UPPERCASE_MODES = new Set(["none", "initials", "count", "random"]);
@@ -57,18 +78,21 @@ export function randomInt(maxExclusive, cryptoSource = globalThis.crypto) {
   return value % maxExclusive;
 }
 
+export function shuffleArray(items, cryptoSource = globalThis.crypto) {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const swapIndex = randomInt(i + 1, cryptoSource);
+    const temporary = copy[i];
+    copy[i] = copy[swapIndex];
+    copy[swapIndex] = temporary;
+  }
+  return copy;
+}
+
 export function pickDistinctIndices(totalCount, pickCount, cryptoSource = globalThis.crypto) {
   const safePickCount = Math.max(0, Math.min(totalCount, pickCount));
   const indices = Array.from({ length: totalCount }, (_, index) => index);
-
-  for (let i = indices.length - 1; i > 0; i -= 1) {
-    const swapIndex = randomInt(i + 1, cryptoSource);
-    const temporary = indices[i];
-    indices[i] = indices[swapIndex];
-    indices[swapIndex] = temporary;
-  }
-
-  return new Set(indices.slice(0, safePickCount));
+  return new Set(shuffleArray(indices, cryptoSource).slice(0, safePickCount));
 }
 
 function clampInteger(value, minValue, maxValue, fallbackValue) {
@@ -83,7 +107,6 @@ function sanitizeSeparator(rawSeparator) {
   if (typeof rawSeparator !== "string") {
     return DEFAULT_OPTIONS.separator;
   }
-  // Allow empty string (no separator) or a single printable character (excluding control chars)
   const stripped = rawSeparator.replace(/[\u0000-\u001F\u007F]/g, "");
   return stripped.slice(0, 1);
 }
@@ -141,6 +164,50 @@ export function normalizeOptions(rawOptions = {}) {
   };
 }
 
+export function normalizeTraditionalOptions(rawOptions = {}) {
+  const length = clampInteger(
+    rawOptions.length,
+    MIN_TRADITIONAL_LENGTH,
+    MAX_TRADITIONAL_LENGTH,
+    DEFAULT_TRADITIONAL_OPTIONS.length
+  );
+
+  let includeUppercase =
+    typeof rawOptions.includeUppercase === "boolean"
+      ? rawOptions.includeUppercase
+      : DEFAULT_TRADITIONAL_OPTIONS.includeUppercase;
+  let includeLowercase =
+    typeof rawOptions.includeLowercase === "boolean"
+      ? rawOptions.includeLowercase
+      : DEFAULT_TRADITIONAL_OPTIONS.includeLowercase;
+  const includeNumbers =
+    typeof rawOptions.includeNumbers === "boolean"
+      ? rawOptions.includeNumbers
+      : DEFAULT_TRADITIONAL_OPTIONS.includeNumbers;
+  const includeSymbols =
+    typeof rawOptions.includeSymbols === "boolean"
+      ? rawOptions.includeSymbols
+      : DEFAULT_TRADITIONAL_OPTIONS.includeSymbols;
+  const excludeAmbiguous =
+    typeof rawOptions.excludeAmbiguous === "boolean"
+      ? rawOptions.excludeAmbiguous
+      : DEFAULT_TRADITIONAL_OPTIONS.excludeAmbiguous;
+
+  if (!includeUppercase && !includeLowercase && !includeNumbers && !includeSymbols) {
+    includeLowercase = true;
+    includeUppercase = false;
+  }
+
+  return {
+    length,
+    includeUppercase,
+    includeLowercase,
+    includeNumbers,
+    includeSymbols,
+    excludeAmbiguous,
+  };
+}
+
 function binomialCoefficient(total, choose) {
   if (choose <= 0 || choose >= total) {
     return 1;
@@ -162,7 +229,6 @@ export function calculateEntropyBits(rawOptions, wordlistSize = SPANISH_WORDLIST
   let bits = options.wordCount * Math.log2(wordlistSize);
 
   if (options.uppercaseMode === "random") {
-    // Uniform across all non-empty subsets of words (2^n - 1)
     bits += Math.log2(2 ** options.wordCount - 1);
   } else if (options.uppercaseMode === "count") {
     bits += Math.log2(binomialCoefficient(options.wordCount, options.uppercaseCount));
@@ -170,7 +236,6 @@ export function calculateEntropyBits(rawOptions, wordlistSize = SPANISH_WORDLIST
 
   if (options.includeNumberWord) {
     if (options.numberLengthMode === "random") {
-      // Conservative min-entropy across uniform choice of {4, 5, 6} digit lengths
       bits += Math.log2(3 * 10 ** MIN_NUMBER_DIGITS);
     } else {
       const digitCount = Number.parseInt(options.numberLengthMode, 10);
@@ -192,6 +257,38 @@ export function calculateEntropyBits(rawOptions, wordlistSize = SPANISH_WORDLIST
   return Math.round(bits * 10) / 10;
 }
 
+function buildActiveCharsets(options) {
+  const filterChars = (chars) =>
+    options.excludeAmbiguous
+      ? [...chars].filter((character) => !AMBIGUOUS_CHARACTERS.has(character)).join("")
+      : chars;
+
+  const sets = [];
+  if (options.includeUppercase) {
+    sets.push({ type: "word", chars: filterChars(TRADITIONAL_CHARSETS.uppercase) });
+  }
+  if (options.includeLowercase) {
+    sets.push({ type: "word", chars: filterChars(TRADITIONAL_CHARSETS.lowercase) });
+  }
+  if (options.includeNumbers) {
+    sets.push({ type: "number", chars: filterChars(TRADITIONAL_CHARSETS.numbers) });
+  }
+  if (options.includeSymbols) {
+    sets.push({ type: "separator", chars: filterChars(TRADITIONAL_CHARSETS.symbols) });
+  }
+  return sets.filter((entry) => entry.chars.length > 0);
+}
+
+export function calculateTraditionalEntropyBits(rawOptions) {
+  const options = normalizeTraditionalOptions(rawOptions);
+  const activeSets = buildActiveCharsets(options);
+  const poolSize = activeSets.reduce((sum, entry) => sum + entry.chars.length, 0);
+  if (poolSize < 2) {
+    return 0;
+  }
+  return Math.round(options.length * Math.log2(poolSize) * 10) / 10;
+}
+
 export function getStrengthTier(entropyBits) {
   if (entropyBits >= 80) {
     return { level: "very-strong", label: "Muy fuerte" };
@@ -206,7 +303,6 @@ export function getStrengthTier(entropyBits) {
 }
 
 function pickRandomNonEmptyWordSubset(wordCount, cryptoSource) {
-  // Uniform integer in [1, 2^wordCount - 1] maps each bit to a word index
   const mask = randomInt(2 ** wordCount - 1, cryptoSource) + 1;
   const selected = new Set();
   for (let index = 0; index < wordCount; index += 1) {
@@ -294,6 +390,58 @@ export function generatePassphrase(
 
   const value = tokens.map((token) => token.text).join("");
   const entropyBits = calculateEntropyBits(options, wordlist.length);
+
+  return {
+    value,
+    tokens,
+    entropyBits,
+    strength: getStrengthTier(entropyBits),
+    characterCount: value.length,
+    options,
+  };
+}
+
+export function generateTraditionalPassword(
+  rawOptions = {},
+  { cryptoSource = globalThis.crypto } = {}
+) {
+  const options = normalizeTraditionalOptions(rawOptions);
+  const activeSets = buildActiveCharsets(options);
+  const combinedEntries = [];
+
+  for (const set of activeSets) {
+    for (const character of set.chars) {
+      combinedEntries.push({ type: set.type, text: character });
+    }
+  }
+
+  const picked = [];
+
+  // Guarantee at least one character from each enabled class
+  for (const set of activeSets) {
+    const char = set.chars[randomInt(set.chars.length, cryptoSource)];
+    picked.push({ type: set.type, text: char });
+  }
+
+  while (picked.length < options.length) {
+    picked.push(combinedEntries[randomInt(combinedEntries.length, cryptoSource)]);
+  }
+
+  const shuffled = shuffleArray(picked, cryptoSource);
+
+  // Merge adjacent tokens of the same type for clean DOM rendering
+  const tokens = [];
+  for (const entry of shuffled) {
+    const previous = tokens[tokens.length - 1];
+    if (previous && previous.type === entry.type) {
+      previous.text += entry.text;
+    } else {
+      tokens.push({ type: entry.type, text: entry.text });
+    }
+  }
+
+  const value = tokens.map((token) => token.text).join("");
+  const entropyBits = calculateTraditionalEntropyBits(options);
 
   return {
     value,

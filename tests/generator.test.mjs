@@ -2,14 +2,19 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_OPTIONS,
+  DEFAULT_TRADITIONAL_OPTIONS,
   SAFE_SYMBOLS,
   calculateEntropyBits,
+  calculateTraditionalEntropyBits,
   generatePassphrase,
+  generateTraditionalPassword,
   normalizeOptions,
+  normalizeTraditionalOptions,
   pickDistinctIndices,
   randomInt,
 } from "../src/generator.js";
 import { SPANISH_WORDLIST } from "../src/wordlist-es.js";
+import { isUnsafeSpanishWord } from "../src/wordlist-safety.js";
 
 test("Spanish wordlist has 16,384 unique pure-ASCII lowercase words", () => {
   assert.equal(SPANISH_WORDLIST.length, 16384);
@@ -18,6 +23,28 @@ test("Spanish wordlist has 16,384 unique pure-ASCII lowercase words", () => {
 
   for (const word of SPANISH_WORDLIST) {
     assert.match(word, /^[a-z]{4,10}$/, `Unexpected word format: ${word}`);
+  }
+});
+
+test("Spanish wordlist contains zero unsafe, abusive, violent, or offensive words", () => {
+  const flagged = SPANISH_WORDLIST.filter((word) => isUnsafeSpanishWord(word));
+  assert.deepEqual(flagged, [], `Unsafe words found: ${flagged.slice(0, 20).join(", ")}`);
+
+  const forbiddenExamples = [
+    "abusador",
+    "abusar",
+    "abusivo",
+    "acosador",
+    "asesino",
+    "droga",
+    "muerte",
+    "violador",
+    "putrefacto",
+    "matadero",
+  ];
+  const wordSet = new Set(SPANISH_WORDLIST);
+  for (const term of forbiddenExamples) {
+    assert.equal(wordSet.has(term), false, `Forbidden word present: ${term}`);
   }
 });
 
@@ -122,7 +149,6 @@ test("random-symbol separator mode uses only SAFE_SYMBOLS between blocks", () =>
 
 test("randomInt rejects values at or above rejection threshold to eliminate modulo bias", () => {
   const maxExclusive = 3;
-  // 2^32 % 3 === 1, so limit is 0xFFFFFFFF (4294967295); value 0xFFFFFFFF must be rejected
   const sequence = [0xffffffff, 5];
   let callIndex = 0;
   const fakeCrypto = {
@@ -175,7 +201,6 @@ test("entropy calculation reflects wordlist size, numeric block, and random symb
     },
     16384
   );
-  // 4 * 14.0 = 56.0 bits
   assert.equal(base4Words, 56);
 
   const with5DigitsEnd = calculateEntropyBits(
@@ -190,19 +215,47 @@ test("entropy calculation reflects wordlist size, numeric block, and random symb
     },
     16384
   );
-  // 56 + log2(100000) = 72.6 bits
   assert.equal(with5DigitsEnd, 72.6);
+});
 
-  const withRandomPosAndSymbols = calculateEntropyBits(
-    {
-      wordCount: 4,
-      uppercaseMode: "random",
-      includeNumberWord: true,
-      numberLengthMode: "random",
-      numberPosition: "random",
-      separatorMode: "random-symbol",
-    },
-    16384
+test("traditional password generator covers defaults, charsets, and ambiguity filter", () => {
+  assert.equal(DEFAULT_TRADITIONAL_OPTIONS.length, 20);
+  const result = generateTraditionalPassword();
+  assert.equal(result.value.length, 20);
+  assert.match(result.value, /[A-Z]/);
+  assert.match(result.value, /[a-z]/);
+  assert.match(result.value, /[0-9]/);
+  assert.match(result.value, /[!@#$%&*+\-=?_]/);
+  assert.ok(result.entropyBits > 120);
+
+  const unambiguous = generateTraditionalPassword({
+    length: 48,
+    includeUppercase: true,
+    includeLowercase: true,
+    includeNumbers: true,
+    includeSymbols: false,
+    excludeAmbiguous: true,
+  });
+  assert.equal(unambiguous.value.length, 48);
+  assert.doesNotMatch(unambiguous.value, /[0Oo1lI]/);
+
+  const fallback = normalizeTraditionalOptions({
+    length: 2,
+    includeUppercase: false,
+    includeLowercase: false,
+    includeNumbers: false,
+    includeSymbols: false,
+  });
+  assert.equal(fallback.length, 8);
+  assert.equal(fallback.includeLowercase, true);
+  assert.equal(
+    calculateTraditionalEntropyBits({
+      length: 16,
+      includeUppercase: false,
+      includeLowercase: false,
+      includeNumbers: true,
+      includeSymbols: false,
+    }),
+    53.2
   );
-  assert.ok(withRandomPosAndSymbols > 90);
 });

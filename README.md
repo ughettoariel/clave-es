@@ -1,17 +1,17 @@
 # ClaveES
 
-Client-side memorable passphrase generator in Spanish, inspired by 1Password's memorable password format and hosted on GitHub Pages.
+Client-side memorable passphrase and traditional password generator in Spanish, hosted on GitHub Pages.
 
 Live app: https://ughettoariel.github.io/clave-es/
 
 ## What it does
 
-- **16,384-word Spanish dictionary.** Pure ASCII lowercase Spanish lemmas of 4 to 10 letters with no diacritics or `ñ`, yielding 14.00 bits of entropy per word.
-- **Unbiased cryptographic randomness.** Uses `crypto.getRandomValues` with rejection sampling to eliminate modulo bias across words, capitalization, separators, and digits.
-- **Flexible capitalization.** Supports random 1Password-style uppercase words, an exact count of full-uppercase words, capitalized initials, or all lowercase.
-- **Configurable word divider.** Defaults to `-` and supports `_`, `.`, space, random safe symbols (`-_ . ! @ # $ % & * + =`), or a custom single character.
-- **Numeric block as an extra word.** Inserts a 4 to 6 digit zero-padded block as its own separated token at a random position, at the start, or at the end.
-- **Zero external requests.** Static HTML, CSS, and ES modules with a strict Content Security Policy (`connect-src 'none'`). Generated passphrases stay in browser memory.
+- **Audited 16,384-word Spanish dictionary.** Pure ASCII lowercase Spanish lemmas of 4 to 10 letters with no diacritics or `ñ` (14.00 bits per word), filtered and tested by `src/wordlist-safety.js` to exclude offensive, abusive, violent, sexual, drug, and grim words.
+- **Unbiased cryptographic randomness.** Uses `crypto.getRandomValues` with rejection sampling to eliminate modulo bias across words, capitalization, separators, digits, and traditional characters.
+- **Memorable passphrase mode (default).** Configurable word count, random or fixed uppercase word count, `-` default word divider with symbol options, and a 4 to 6 digit numeric block inserted as an extra word.
+- **Traditional password mode.** Classic random character generator from 8 to 64 characters (default 20) with toggles for uppercase, lowercase, numbers, symbols, and excluding ambiguous characters (`0, O, 1, l, I`).
+- **Light and night mode.** Follows system `prefers-color-scheme` by default with a header toggle that lets users override or revert to system preference without flash of unstyled content.
+- **Strict client-side privacy.** Static HTML, CSS, and ES modules with a Content Security Policy enforcing `script-src 'self'` and `connect-src 'none'`.
 
 ## Development and tests
 
