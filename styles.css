@@ -429,33 +429,6 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.hero-extension-link {
-  margin: 1rem 0 0;
-  font-size: var(--text-sm);
-}
-
-.hero-extension-link a {
-  color: rgb(232 240 255 / 0.92);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 0.22em;
-  text-decoration-color: rgb(232 240 255 / 0.45);
-  transition: color 150ms var(--ease-out), text-decoration-color 150ms var(--ease-out);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .hero-extension-link a:hover {
-    color: #ffffff;
-    text-decoration-color: #ffffff;
-  }
-}
-
-.hero-extension-link a:focus-visible {
-  outline: 2px solid #ffffff;
-  outline-offset: 3px;
-  border-radius: 3px;
-}
-
 /* Elevated card with concentric outer (20px) / inner (12px) radii */
 .generator-card {
   background-color: var(--card-bg);
@@ -1301,20 +1274,12 @@ input[type="range"]:focus-visible {
   outline-offset: 2px;
 }
 
-.extension-browsers {
-  list-style: none;
+.extension-status {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
   margin: 0 0 0.85rem;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-}
-
-.extension-browsers li {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  padding: 0.7rem 0.85rem;
+  padding: 0.8rem 0.9rem;
   border-radius: 0.65rem;
   background-color: var(--well-bg);
   border: 1px solid var(--well-border);
@@ -1322,15 +1287,13 @@ input[type="range"]:focus-visible {
   color: var(--muted);
 }
 
-.extension-browsers strong {
+.extension-status strong {
   color: var(--text);
   font-size: var(--text-sm);
 }
 
-.extension-browsers code {
-  font-family: var(--font-mono);
-  font-size: 0.88em;
-  color: var(--text);
+.extension-status p {
+  margin: 0;
 }
 
 .extension-privacy {
@@ -1339,19 +1302,25 @@ input[type="range"]:focus-visible {
   color: var(--muted);
 }
 
+.extension-foot-form {
+  margin-inline-start: auto;
+}
+
 .extension-cta {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-block-size: 2.4rem;
   padding: 0.45rem 1rem;
+  border: 0;
   border-radius: 0.55rem;
   background-color: var(--accent);
   color: var(--accent-text);
+  font-family: inherit;
   font-size: var(--text-sm);
   font-weight: 600;
   text-decoration: none;
-  margin-inline-start: auto;
+  cursor: pointer;
   transition: background-color 150ms var(--ease-out), transform 120ms var(--ease-out);
 }
 

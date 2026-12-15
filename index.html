@@ -109,11 +109,6 @@
         <p class="hero-specs">
           16.384 palabras (14 bits cada una) · Web Crypto API · 100% local sin conexiones salientes
         </p>
-        <p class="hero-extension-link">
-          <a href="https://github.com/ughettoariel/clave-es/tree/main/extension" target="_blank" rel="noopener noreferrer">
-            Extensión para Chrome, Firefox y Safari
-          </a>
-        </p>
       </section>
 
       <section class="generator-card" aria-label="Generador de contraseñas">
@@ -371,8 +366,8 @@
   <dialog id="extension-dialog" class="history-dialog" closedby="any" aria-labelledby="extension-title">
     <div class="history-head">
       <div>
-        <h1 id="extension-title">Extensión de navegador ClaveES</h1>
-        <p class="history-note">Generador en barra y sugerencia automática al crear contraseñas nuevas.</p>
+        <h1 id="extension-title">Extensión de navegador</h1>
+        <p class="history-note">Todavía no está disponible para instalar.</p>
       </div>
       <form method="dialog">
         <button type="submit" class="dialog-close" aria-label="Cerrar ventana de extensión" autofocus>
@@ -384,34 +379,23 @@
     </div>
 
     <div class="history-body">
-      <ul class="extension-browsers">
-        <li>
-          <strong>Chrome, Edge y Brave</strong>
-          <span>Carga la carpeta <code>extension/</code> desde <code>chrome://extensions</code> en modo desarrollador.</span>
-        </li>
-        <li>
-          <strong>Firefox</strong>
-          <span>Carga <code>extension/manifest.json</code> desde <code>about:debugging</code> o el paquete firmado en AMO.</span>
-        </li>
-        <li>
-          <strong>Safari en macOS e iOS</strong>
-          <span>Empaqueta <code>extension/</code> con <code>xcrun safari-web-extension-converter</code> en Xcode.</span>
-        </li>
-      </ul>
+      <div class="extension-status">
+        <strong>No implementada</strong>
+        <p>
+          La extensión de ClaveES todavía no está publicada en tiendas de navegadores.
+        </p>
+      </div>
       <p class="extension-privacy">
-        Detecta campos de nueva contraseña en sitios HTTPS, sugiere una frase memorable sin enviar datos fuera del navegador y completa también el campo de confirmación.
+        Mientras tanto, podés instalar esta web como aplicación (PWA) desde el menú de tu navegador para abrirla directo y usarla sin conexión.
       </p>
     </div>
 
     <div class="history-foot">
-      <a
-        class="extension-cta"
-        href="https://github.com/ughettoariel/clave-es/tree/main/extension"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        Ver extensión en GitHub
-      </a>
+      <form method="dialog" class="extension-foot-form">
+        <button type="submit" class="extension-cta">
+          Entendido
+        </button>
+      </form>
     </div>
   </dialog>
 </body>

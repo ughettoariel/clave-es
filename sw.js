@@ -1,4 +1,4 @@
-const CACHE_NAME = "clave-es-v5";
+const CACHE_NAME = "clave-es-v6";
 
 const PRECACHE_ASSETS = [
   "./",
