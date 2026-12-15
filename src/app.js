@@ -1,7 +1,18 @@
 import { generatePassphrase, generateTraditionalPassword } from "./generator.js";
+import { createSessionHistory } from "./history.js";
 
 const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
+const installButton = document.getElementById("install-button");
+const extensionButton = document.getElementById("extension-button");
+const extensionDialog = document.getElementById("extension-dialog");
 const themeToggleButton = document.getElementById("theme-toggle");
+const historyButton = document.getElementById("history-button");
+const historyCountBadge = document.getElementById("history-count");
+const historyDialog = document.getElementById("history-dialog");
+const historyEmpty = document.getElementById("history-empty");
+const historyList = document.getElementById("history-list");
+const historyStatus = document.getElementById("history-status");
+const clearHistoryButton = document.getElementById("clear-history-button");
 
 const tabMemorable = document.getElementById("tab-memorable");
 const tabTraditional = document.getElementById("tab-traditional");
@@ -36,9 +47,18 @@ const tradAmbiguousInput = document.getElementById("trad-ambiguous");
 const copyTimers = new WeakMap();
 const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const systemDarkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+const timeFormatter = new Intl.DateTimeFormat("es-ES", {
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+});
+const sessionHistory = createSessionHistory();
 
 let lastAnnouncement = "";
+let historyStatusTimerId = 0;
 let swapTimerId = 0;
+let currentResult = null;
+let deferredInstallPrompt = null;
 
 const state = {
   mode: "memorable",
@@ -183,8 +203,8 @@ function buildTraditionalOptions() {
   };
 }
 
-function renderPassphraseTokens(tokens) {
-  outputElement.textContent = "";
+function appendTokenSpans(container, tokens) {
+  container.textContent = "";
   const fragment = document.createDocumentFragment();
 
   for (const token of tokens) {
@@ -194,11 +214,115 @@ function renderPassphraseTokens(tokens) {
     fragment.append(span);
   }
 
-  outputElement.append(fragment);
+  container.append(fragment);
+}
+
+function renderPassphraseTokens(tokens) {
+  appendTokenSpans(outputElement, tokens);
+}
+
+function renderHistoryUI() {
+  const entries = sessionHistory.getAll();
+  historyCountBadge.textContent = String(entries.length);
+  historyCountBadge.hidden = entries.length === 0;
+  historyEmpty.hidden = entries.length > 0;
+  clearHistoryButton.disabled = entries.length === 0;
+
+  historyList.textContent = "";
+  const fragment = document.createDocumentFragment();
+
+  for (const entry of entries) {
+    const listItem = document.createElement("li");
+    listItem.className = "history-item";
+
+    const mainCol = document.createElement("div");
+    mainCol.className = "history-item-main";
+
+    const valueEl = document.createElement("span");
+    valueEl.className = "history-value";
+    appendTokenSpans(valueEl, entry.tokens);
+
+    const metaEl = document.createElement("div");
+    metaEl.className = "history-meta";
+
+    const modeLabel = document.createElement("span");
+    modeLabel.textContent = entry.mode === "traditional" ? "Tradicional" : "Memorable";
+
+    const timeLabel = document.createElement("span");
+    timeLabel.textContent = timeFormatter.format(new Date(entry.timestamp));
+
+    const bitsText = document.createElement("span");
+    bitsText.textContent = `${entry.entropyBits.toLocaleString("es-ES", {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    })} bits`;
+
+    metaEl.append(modeLabel, timeLabel, bitsText);
+
+    if (entry.copied) {
+      const copiedTag = document.createElement("span");
+      copiedTag.className = "history-copied-tag";
+      copiedTag.textContent = "Copiada";
+      metaEl.append(copiedTag);
+    }
+
+    mainCol.append(valueEl, metaEl);
+
+    const copyRowBtn = document.createElement("button");
+    copyRowBtn.type = "button";
+    copyRowBtn.className = "history-copy-btn";
+    copyRowBtn.textContent = "Copiar";
+    copyRowBtn.setAttribute("aria-label", `Copiar contraseña generada a las ${timeLabel.textContent}`);
+    copyRowBtn.addEventListener("click", () => {
+      copyHistoryEntry(entry.value);
+    });
+
+    listItem.append(mainCol, copyRowBtn);
+    fragment.append(listItem);
+  }
+
+  historyList.append(fragment);
+}
+
+function showHistoryStatus(message) {
+  clearTimeout(historyStatusTimerId);
+  historyStatus.textContent = "";
+  requestAnimationFrame(() => {
+    historyStatus.textContent = message;
+  });
+  historyStatusTimerId = setTimeout(() => {
+    historyStatus.textContent = "";
+  }, 2000);
+}
+
+async function copyHistoryEntry(text) {
+  let succeeded = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    succeeded = true;
+  } catch {
+    succeeded = legacyCopy(text);
+  }
+
+  if (succeeded) {
+    sessionHistory.markCopied(text);
+    renderHistoryUI();
+    showHistoryStatus("Copiada al portapapeles");
+  } else {
+    showHistoryStatus("No se pudo copiar");
+  }
 }
 
 function renderResult(result) {
+  currentResult = result;
   renderPassphraseTokens(result.tokens);
+  sessionHistory.record({
+    value: result.value,
+    tokens: result.tokens,
+    mode: state.mode,
+    entropyBits: result.entropyBits,
+  });
+  renderHistoryUI();
 
   const formattedBits = result.entropyBits.toLocaleString("es-ES", {
     minimumFractionDigits: 1,
@@ -302,9 +426,17 @@ async function copyFromTarget(button, target) {
 
   try {
     await navigator.clipboard.writeText(text);
+    if (currentResult && currentResult.value === text) {
+      sessionHistory.markCopied(text);
+      renderHistoryUI();
+    }
     reportCopyResult(button, true);
   } catch {
     const fallbackOk = legacyCopy(text);
+    if (fallbackOk && currentResult && currentResult.value === text) {
+      sessionHistory.markCopied(text);
+      renderHistoryUI();
+    }
     reportCopyResult(button, fallbackOk);
   }
 }
@@ -340,7 +472,79 @@ tabTraditional.addEventListener("click", () => setMode("traditional"));
 
 wordCountInput.addEventListener("input", () => {
   state.wordCount = Number.parseInt(wordCountInput.value, 10);
-  regenerate(false);
+  extensionButton.addEventListener("click", () => {
+  extensionDialog.showModal();
+});
+
+historyButton.addEventListener("click", () => {
+  renderHistoryUI();
+  historyDialog.showModal();
+});
+
+clearHistoryButton.addEventListener("click", () => {
+  sessionHistory.clear();
+  renderHistoryUI();
+  showHistoryStatus("Historial borrado");
+});
+
+// Fallback for browsers without <dialog closedby="any"> (e.g. Safari)
+if (!("closedBy" in HTMLDialogElement.prototype)) {
+  const isOutsideDialog = (event, dialog) => {
+    const rect = dialog.getBoundingClientRect();
+    return (
+      event.clientX < rect.left ||
+      event.clientX > rect.right ||
+      event.clientY < rect.top ||
+      event.clientY > rect.bottom
+    );
+  };
+  for (const dialog of document.querySelectorAll('dialog[closedby="any"]')) {
+    let pressedOutside = false;
+    dialog.addEventListener("pointerdown", (event) => {
+      pressedOutside = isOutsideDialog(event, dialog);
+    });
+    dialog.addEventListener("pointerup", (event) => {
+      if (pressedOutside && isOutsideDialog(event, dialog)) {
+        dialog.close();
+      }
+      pressedOutside = false;
+    });
+  }
+}
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {
+      // Running over file:// or restricted context: ignore cleanly
+    });
+  });
+}
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  installButton.hidden = false;
+});
+
+window.addEventListener("appinstalled", () => {
+  deferredInstallPrompt = null;
+  installButton.hidden = true;
+});
+
+installButton.addEventListener("click", async () => {
+  if (!deferredInstallPrompt) {
+    return;
+  }
+  deferredInstallPrompt.prompt();
+  try {
+    await deferredInstallPrompt.userChoice;
+  } finally {
+    deferredInstallPrompt = null;
+    installButton.hidden = true;
+  }
+});
+
+regenerate(false);
 });
 
 upperBar.addEventListener("click", (event) => {
@@ -388,7 +592,79 @@ posBar.addEventListener("click", (event) => {
 
 tradLengthInput.addEventListener("input", () => {
   state.tradLength = Number.parseInt(tradLengthInput.value, 10);
-  regenerate(false);
+  extensionButton.addEventListener("click", () => {
+  extensionDialog.showModal();
+});
+
+historyButton.addEventListener("click", () => {
+  renderHistoryUI();
+  historyDialog.showModal();
+});
+
+clearHistoryButton.addEventListener("click", () => {
+  sessionHistory.clear();
+  renderHistoryUI();
+  showHistoryStatus("Historial borrado");
+});
+
+// Fallback for browsers without <dialog closedby="any"> (e.g. Safari)
+if (!("closedBy" in HTMLDialogElement.prototype)) {
+  const isOutsideDialog = (event, dialog) => {
+    const rect = dialog.getBoundingClientRect();
+    return (
+      event.clientX < rect.left ||
+      event.clientX > rect.right ||
+      event.clientY < rect.top ||
+      event.clientY > rect.bottom
+    );
+  };
+  for (const dialog of document.querySelectorAll('dialog[closedby="any"]')) {
+    let pressedOutside = false;
+    dialog.addEventListener("pointerdown", (event) => {
+      pressedOutside = isOutsideDialog(event, dialog);
+    });
+    dialog.addEventListener("pointerup", (event) => {
+      if (pressedOutside && isOutsideDialog(event, dialog)) {
+        dialog.close();
+      }
+      pressedOutside = false;
+    });
+  }
+}
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {
+      // Running over file:// or restricted context: ignore cleanly
+    });
+  });
+}
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  installButton.hidden = false;
+});
+
+window.addEventListener("appinstalled", () => {
+  deferredInstallPrompt = null;
+  installButton.hidden = true;
+});
+
+installButton.addEventListener("click", async () => {
+  if (!deferredInstallPrompt) {
+    return;
+  }
+  deferredInstallPrompt.prompt();
+  try {
+    await deferredInstallPrompt.userChoice;
+  } finally {
+    deferredInstallPrompt = null;
+    installButton.hidden = true;
+  }
+});
+
+regenerate(false);
 });
 
 function enforceAtLeastOneTraditionalSet(changedInput) {
@@ -427,6 +703,78 @@ memorableForm.addEventListener("submit", (event) => {
 traditionalForm.addEventListener("submit", (event) => {
   event.preventDefault();
   regenerate(true);
+});
+
+extensionButton.addEventListener("click", () => {
+  extensionDialog.showModal();
+});
+
+historyButton.addEventListener("click", () => {
+  renderHistoryUI();
+  historyDialog.showModal();
+});
+
+clearHistoryButton.addEventListener("click", () => {
+  sessionHistory.clear();
+  renderHistoryUI();
+  showHistoryStatus("Historial borrado");
+});
+
+// Fallback for browsers without <dialog closedby="any"> (e.g. Safari)
+if (!("closedBy" in HTMLDialogElement.prototype)) {
+  const isOutsideDialog = (event, dialog) => {
+    const rect = dialog.getBoundingClientRect();
+    return (
+      event.clientX < rect.left ||
+      event.clientX > rect.right ||
+      event.clientY < rect.top ||
+      event.clientY > rect.bottom
+    );
+  };
+  for (const dialog of document.querySelectorAll('dialog[closedby="any"]')) {
+    let pressedOutside = false;
+    dialog.addEventListener("pointerdown", (event) => {
+      pressedOutside = isOutsideDialog(event, dialog);
+    });
+    dialog.addEventListener("pointerup", (event) => {
+      if (pressedOutside && isOutsideDialog(event, dialog)) {
+        dialog.close();
+      }
+      pressedOutside = false;
+    });
+  }
+}
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {
+      // Running over file:// or restricted context: ignore cleanly
+    });
+  });
+}
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  installButton.hidden = false;
+});
+
+window.addEventListener("appinstalled", () => {
+  deferredInstallPrompt = null;
+  installButton.hidden = true;
+});
+
+installButton.addEventListener("click", async () => {
+  if (!deferredInstallPrompt) {
+    return;
+  }
+  deferredInstallPrompt.prompt();
+  try {
+    await deferredInstallPrompt.userChoice;
+  } finally {
+    deferredInstallPrompt = null;
+    installButton.hidden = true;
+  }
 });
 
 regenerate(false);

@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import {
   DEFAULT_OPTIONS,
   DEFAULT_TRADITIONAL_OPTIONS,
@@ -15,6 +17,8 @@ import {
 } from "../src/generator.js";
 import { SPANISH_WORDLIST } from "../src/wordlist-es.js";
 import { isUnsafeSpanishWord } from "../src/wordlist-safety.js";
+import { createSessionHistory } from "../src/history.js";
+import { isConfirmPasswordField, isNewPasswordField } from "../src/password-field-detector.js";
 
 test("Spanish wordlist has 16,384 unique pure-ASCII lowercase words", () => {
   assert.equal(SPANISH_WORDLIST.length, 16384);
@@ -258,4 +262,115 @@ test("traditional password generator covers defaults, charsets, and ambiguity fi
     }),
     53.2
   );
+});
+
+test("session history deduplicates, marks copied, caps size, and clears cleanly", () => {
+  const history = createSessionHistory(3);
+  history.record({ value: "uno-1111", tokens: [], mode: "memorable", entropyBits: 70, timestamp: 1 });
+  history.record({ value: "dos-2222", tokens: [], mode: "memorable", entropyBits: 70, timestamp: 2 });
+  history.markCopied("uno-1111", 3);
+
+  let items = history.getAll();
+  assert.equal(items.length, 2);
+  assert.equal(items.find((entry) => entry.value === "uno-1111").copied, true);
+
+  history.record({ value: "tres-3333", tokens: [], mode: "traditional", entropyBits: 120, timestamp: 4 });
+  history.record({ value: "cuatro-4444", tokens: [], mode: "memorable", entropyBits: 75, timestamp: 5 });
+  items = history.getAll();
+  assert.equal(items.length, 3);
+  assert.equal(items[0].value, "cuatro-4444");
+  assert.equal(items.some((entry) => entry.value === "uno-1111"), false);
+
+  history.clear();
+  assert.deepEqual(history.getAll(), []);
+});
+
+test("PWA manifest and service worker reference existing relative assets", () => {
+  const manifest = JSON.parse(fs.readFileSync("manifest.webmanifest", "utf8"));
+  assert.equal(manifest.start_url, "./");
+  assert.equal(manifest.scope, "./");
+  assert.equal(manifest.display, "standalone");
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 3);
+
+  for (const icon of manifest.icons) {
+    assert.ok(icon.src.startsWith("./"), `Icon path should be relative: ${icon.src}`);
+    assert.ok(fs.existsSync(path.resolve(icon.src)), `Missing manifest icon: ${icon.src}`);
+  }
+
+  const swSource = fs.readFileSync("sw.js", "utf8");
+  const precacheMatch = swSource.match(/PRECACHE_ASSETS\s*=\s*\[([\s\S]*?)\]/);
+  assert.ok(precacheMatch, "PRECACHE_ASSETS array should exist in sw.js");
+  const assets = [...precacheMatch[1].matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+  assert.ok(assets.includes("./index.html"));
+  assert.ok(assets.includes("./src/wordlist-es.js"));
+
+  for (const asset of assets) {
+    if (asset === "./") continue;
+    assert.ok(fs.existsSync(path.resolve(asset)), `Missing precached asset: ${asset}`);
+  }
+});
+
+test("password field detector identifies signup/new-password inputs and skips login inputs", () => {
+  assert.equal(isNewPasswordField({ autocomplete: "new-password" }), true);
+  assert.equal(isNewPasswordField({ autocomplete: "current-password" }), false);
+
+  // Two-field signup form: first field is new password, second is confirmation
+  assert.equal(
+    isNewPasswordField({ visiblePasswordCountInForm: 2, indexInForm: 0, name: "password" }),
+    true
+  );
+  assert.equal(
+    isNewPasswordField({ visiblePasswordCountInForm: 2, indexInForm: 1, name: "confirm_password" }),
+    false
+  );
+  assert.equal(isConfirmPasswordField({ name: "confirm_password" }), true);
+  assert.equal(isConfirmPasswordField({ placeholder: "Repetir contraseña" }), true);
+
+  // Three-field password change form: current (0), new (1), confirm (2)
+  assert.equal(
+    isNewPasswordField({ visiblePasswordCountInForm: 3, indexInForm: 0, name: "current_password" }),
+    false
+  );
+  assert.equal(
+    isNewPasswordField({ visiblePasswordCountInForm: 3, indexInForm: 1, name: "new_password" }),
+    true
+  );
+
+  // Plain login form should NOT trigger suggestions
+  assert.equal(
+    isNewPasswordField({
+      visiblePasswordCountInForm: 1,
+      indexInForm: 0,
+      name: "password",
+      formContextText: "Iniciar sesión Ingresar",
+    }),
+    false
+  );
+
+  // Single-field signup form with Spanish registration cues
+  assert.equal(
+    isNewPasswordField({
+      visiblePasswordCountInForm: 1,
+      indexInForm: 0,
+      name: "password",
+      formContextText: "Crear cuenta Registrarse",
+    }),
+    true
+  );
+});
+
+test("MV3 extension manifest and bundled assets are valid for Chrome, Firefox, and Safari", () => {
+  const manifest = JSON.parse(fs.readFileSync("extension/manifest.json", "utf8"));
+  assert.equal(manifest.manifest_version, 3);
+  assert.ok(manifest.browser_specific_settings?.gecko?.id);
+  assert.deepEqual(
+    manifest.browser_specific_settings?.gecko?.data_collection_permissions?.required,
+    ["none"]
+  );
+  assert.equal(manifest.action.default_popup, "popup.html");
+  assert.ok(fs.existsSync("extension/popup.html"));
+  assert.ok(fs.existsSync("extension/content-suggest.js"));
+  for (const iconPath of Object.values(manifest.icons)) {
+    assert.ok(fs.existsSync(path.join("extension", iconPath)), `Missing extension icon: ${iconPath}`);
+  }
 });

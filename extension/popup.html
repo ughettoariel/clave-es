@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>ClaveES</title>
+  <link rel="stylesheet" href="./popup.css">
+  <script type="module" src="./popup.js"></script>
+</head>
+<body>
+  <header class="popup-header">
+    <span class="brand">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M7.5 10.5V8a4.5 4.5 0 0 1 9 0v2.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+        <rect x="5" y="10.5" width="14" height="10" rx="2.5" stroke="currentColor" stroke-width="2.1"/>
+        <circle cx="12" cy="15.5" r="1.4" fill="currentColor"/>
+      </svg>
+      <span>ClaveES</span>
+    </span>
+    <span class="badge-local">16.384 pal. · Local</span>
+  </header>
+
+  <main class="popup-main">
+    <div class="mode-switcher" role="tablist" aria-label="Tipo de contraseña">
+      <button type="button" role="tab" id="tab-memorable" class="mode-tab" aria-selected="true" aria-controls="memorable-form">
+        Memorable
+      </button>
+      <button type="button" role="tab" id="tab-traditional" class="mode-tab" aria-selected="false" aria-controls="traditional-form">
+        Tradicional
+      </button>
+    </div>
+
+    <form id="memorable-form" class="panel" role="tabpanel" aria-labelledby="tab-memorable" novalidate>
+      <div class="section slider-line">
+        <label for="word-count">Palabras</label>
+        <input type="range" id="word-count" min="3" max="8" step="1" value="4">
+        <output id="word-count-value" class="num-badge" for="word-count">4</output>
+      </div>
+
+      <div class="section">
+        <div class="row-title">Mayúsculas</div>
+        <div class="key-bar" id="upper-bar">
+          <button class="key-btn" type="button" data-upper="random" aria-pressed="true">Azar</button>
+          <button class="key-btn" type="button" data-upper="count:1" aria-pressed="false">1</button>
+          <button class="key-btn" type="button" data-upper="count:2" aria-pressed="false">2</button>
+          <button class="key-btn" type="button" data-upper="all" aria-pressed="false">Todas</button>
+          <button class="key-btn" type="button" data-upper="initials" aria-pressed="false">Ini</button>
+          <button class="key-btn" type="button" data-upper="none" aria-pressed="false">No</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="row-title">Símbolo divisor</div>
+        <div class="key-bar" id="sep-bar">
+          <button class="key-btn mono-key" type="button" data-sep="-" aria-pressed="true">-</button>
+          <button class="key-btn mono-key" type="button" data-sep="_" aria-pressed="false">_</button>
+          <button class="key-btn mono-key" type="button" data-sep="." aria-pressed="false">.</button>
+          <button class="key-btn mono-key" type="button" data-sep=" " aria-pressed="false">␣</button>
+          <button class="key-btn" type="button" data-sep="random-symbol" aria-pressed="false">Al azar</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <label class="switch-wrap" for="include-number-word">
+          <span>Bloque numérico (4–6 díg.)</span>
+          <input type="checkbox" id="include-number-word" class="pill-switch" role="switch" checked>
+        </label>
+        <div id="number-pills" class="mini-pills">
+          <div class="mini-group" id="digits-bar">
+            <button class="mini-btn" type="button" data-digits="random" aria-pressed="true">4–6</button>
+            <button class="mini-btn" type="button" data-digits="4" aria-pressed="false">4</button>
+            <button class="mini-btn" type="button" data-digits="5" aria-pressed="false">5</button>
+            <button class="mini-btn" type="button" data-digits="6" aria-pressed="false">6</button>
+          </div>
+          <div class="mini-group" id="pos-bar">
+            <button class="mini-btn" type="button" data-pos="random" aria-pressed="true">Azar</button>
+            <button class="mini-btn" type="button" data-pos="start" aria-pressed="false">Inicio</button>
+            <button class="mini-btn" type="button" data-pos="end" aria-pressed="false">Fin</button>
+          </div>
+        </div>
+      </div>
+    </form>
+
+    <form id="traditional-form" class="panel" role="tabpanel" aria-labelledby="tab-traditional" hidden novalidate>
+      <div class="section slider-line">
+        <label for="trad-length">Caracteres</label>
+        <input type="range" id="trad-length" min="8" max="64" step="1" value="20">
+        <output id="trad-length-value" class="num-badge" for="trad-length">20</output>
+      </div>
+      <div class="section toggle-grid">
+        <label class="switch-wrap" for="trad-upper">
+          <span>Mayúsculas</span>
+          <input type="checkbox" id="trad-upper" class="pill-switch" role="switch" checked>
+        </label>
+        <label class="switch-wrap" for="trad-lower">
+          <span>Minúsculas</span>
+          <input type="checkbox" id="trad-lower" class="pill-switch" role="switch" checked>
+        </label>
+        <label class="switch-wrap" for="trad-numbers">
+          <span>Números</span>
+          <input type="checkbox" id="trad-numbers" class="pill-switch" role="switch" checked>
+        </label>
+        <label class="switch-wrap" for="trad-symbols">
+          <span>Símbolos</span>
+          <input type="checkbox" id="trad-symbols" class="pill-switch" role="switch" checked>
+        </label>
+      </div>
+      <div class="section">
+        <label class="switch-wrap" for="trad-ambiguous">
+          <span>Evitar ambiguos (0, O, 1, l, I)</span>
+          <input type="checkbox" id="trad-ambiguous" class="pill-switch" role="switch">
+        </label>
+      </div>
+    </form>
+
+    <div class="pass-chamber">
+      <div class="pass-meta">
+        <span>Contraseña</span>
+        <span class="strength-text">
+          <strong id="strength-label">Fuerte</strong> · <span id="entropy-value">77,1 bits</span>
+        </span>
+      </div>
+      <output id="passphrase-output" class="passphrase-output" aria-live="polite"></output>
+    </div>
+
+    <div class="action-row">
+      <button type="button" id="copy-button" class="btn-primary">Copia la contraseña</button>
+      <button type="button" id="regenerate-button" class="btn-secondary">Actualiza</button>
+    </div>
+  </main>
+</body>
+</html>
