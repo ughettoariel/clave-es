@@ -20,12 +20,12 @@
 </head>
 <body>
   <header class="site-header">
-    <div class="shell header-row">
+    <div class="header-inner">
       <a class="brand" href="./">
         <svg class="brand-mark" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M7.5 10.5V8a4.5 4.5 0 0 1 9 0v2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-          <rect x="5" y="10.5" width="14" height="10" rx="2.5" stroke="currentColor" stroke-width="2"/>
-          <circle cx="12" cy="15.5" r="1.4" fill="currentColor"/>
+          <path d="M7.5 10.5V8a4.5 4.5 0 0 1 9 0v2.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+          <rect x="5" y="10.5" width="14" height="10" rx="2.5" stroke="currentColor" stroke-width="2.1"/>
+          <circle cx="12" cy="15.5" r="1.5" fill="currentColor"/>
         </svg>
         <span class="brand-name">ClaveES</span>
       </a>
@@ -40,46 +40,132 @@
     </div>
   </header>
 
-  <main class="shell main-content">
-    <header class="intro">
-      <h1>Contraseñas memorables en español</h1>
-      <p>Palabras comunes sin tildes ni ñ, aleatoriedad criptográfica local y un bloque numérico como palabra extra.</p>
-    </header>
+  <main class="stage-canvas">
+    <div class="stage-grid">
+      <section class="editorial" aria-label="Presentación">
+        <h1>Fácil de recordar. Difícil de adivinar.</h1>
+        <p class="editorial-copy">
+          Genera contraseñas memorables en español con palabras cotidianas sin tildes ni ñ, separador configurable y un bloque numérico de 4 a 6 dígitos.
+        </p>
+        <p class="editorial-note">
+          16.384 palabras (14 bits por palabra) · Generación local con Web Crypto API · Sin conexiones externas.
+        </p>
+      </section>
 
-    <section class="generator-sheet" aria-label="Generador de contraseñas">
-      <div class="stage">
-        <div class="readout-wrap">
-          <output
-            id="passphrase-output"
-            class="passphrase-output"
-            aria-live="polite"
-            aria-label="Contraseña generada"
-          ></output>
-        </div>
+      <section class="generator-card" aria-label="Generador de contraseñas">
+        <form id="options-form" class="card-form" novalidate>
+          <p class="section-label">Personaliza la nueva contraseña</p>
 
-        <div class="stage-footer">
-          <div class="metrics" aria-live="polite">
-            <div class="strength-bar" aria-hidden="true">
-              <div id="strength-fill" class="strength-fill"></div>
+          <div class="slider-row">
+            <label for="word-count">Palabras</label>
+            <input
+              type="range"
+              id="word-count"
+              name="wordCount"
+              min="3"
+              max="8"
+              step="1"
+              value="4"
+              aria-valuetext="4 palabras"
+            >
+            <output id="word-count-value" class="count-pill" for="word-count">4</output>
+          </div>
+
+          <div class="select-grid">
+            <div class="field">
+              <label for="uppercase-select">Mayúsculas</label>
+              <select id="uppercase-select" name="uppercaseSetting">
+                <option value="random" selected>Aleatoria</option>
+                <option value="count:1">1 palabra</option>
+                <option value="count:2">2 palabras</option>
+                <option value="count:3">3 palabras</option>
+                <option value="count:4">Todas (4)</option>
+                <option value="initials">Solo iniciales</option>
+                <option value="none">Ninguna</option>
+              </select>
             </div>
-            <p class="metrics-text">
+
+            <div class="field">
+              <label for="separator-select">Separador</label>
+              <div class="separator-wrap">
+                <select id="separator-select" name="separatorPreset">
+                  <option value="-" selected>Guion (-)</option>
+                  <option value="_">Guion bajo (_)</option>
+                  <option value=".">Punto (.)</option>
+                  <option value=" ">Espacio</option>
+                  <option value="random-symbol">Símbolos al azar</option>
+                  <option value="custom">Otro</option>
+                </select>
+                <input
+                  type="text"
+                  id="custom-separator"
+                  name="customSeparator"
+                  class="custom-sep-input"
+                  maxlength="1"
+                  value="#"
+                  autocomplete="off"
+                  spellcheck="false"
+                  aria-label="Carácter separador personalizado"
+                  hidden
+                >
+              </div>
+            </div>
+          </div>
+
+          <div class="number-row">
+            <label class="switch-label" for="include-number-word">
+              <span>Números</span>
+              <input
+                type="checkbox"
+                id="include-number-word"
+                name="includeNumberWord"
+                class="pill-switch"
+                role="switch"
+                checked
+              >
+            </label>
+
+            <div id="number-options-row" class="number-inline-controls">
+              <select id="number-length-select" name="numberLengthMode" aria-label="Cantidad de dígitos">
+                <option value="random" selected>4 a 6 dígitos</option>
+                <option value="4">4 dígitos</option>
+                <option value="5">5 dígitos</option>
+                <option value="6">6 dígitos</option>
+              </select>
+              <select id="number-position-select" name="numberPosition" aria-label="Ubicación del bloque numérico">
+                <option value="random" selected>Posición al azar</option>
+                <option value="start">Al inicio</option>
+                <option value="end">Al final</option>
+              </select>
+            </div>
+          </div>
+        </form>
+
+        <div class="result-block">
+          <div class="result-head">
+            <span class="section-label">Contraseña generada</span>
+            <span class="metrics-inline" aria-live="polite">
               <strong id="strength-label">Fuerte</strong>
               <span aria-hidden="true">·</span>
               <span id="entropy-value">77,1 bits</span>
               <span aria-hidden="true">·</span>
-              <span id="length-value">36 caracteres</span>
-            </p>
+              <span id="length-value">36 car.</span>
+            </span>
           </div>
 
-          <div class="actions">
-            <button type="button" id="regenerate-button" class="secondary-button">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M20 4v4.5h-4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              <span>Nueva</span>
-            </button>
+          <div class="passphrase-box">
+            <output
+              id="passphrase-output"
+              class="passphrase-output"
+              aria-live="polite"
+              aria-label="Contraseña generada"
+            ></output>
+            <div class="strength-bar" aria-hidden="true">
+              <div id="strength-fill" class="strength-fill"></div>
+            </div>
+          </div>
 
+          <div class="card-actions">
             <span class="copy">
               <button
                 type="button"
@@ -88,182 +174,21 @@
                 command="--copy"
                 commandfor="passphrase-output"
               >
-                <svg class="icon-copy" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" stroke-width="2"/>
-                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                </svg>
                 <svg class="icon-check" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M5 12.5 9.5 17 19 7.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M5 12.5 9.5 17 19 7.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
-                <span>Copiar contraseña</span>
+                <span>Copia la contraseña</span>
               </button>
               <span class="copy-tip" role="status"></span>
             </span>
+
+            <button type="button" id="regenerate-button" class="outline-button">
+              Actualiza la contraseña
+            </button>
           </div>
         </div>
-      </div>
-
-      <form id="options-form" class="controls" novalidate>
-        <div class="control-group">
-          <div class="control-head">
-            <label for="word-count">Cantidad de palabras</label>
-            <span id="word-count-value" class="value-readout">4 palabras</span>
-          </div>
-          <input
-            type="range"
-            id="word-count"
-            name="wordCount"
-            min="3"
-            max="8"
-            step="1"
-            value="4"
-            aria-valuetext="4 palabras"
-          >
-        </div>
-
-        <fieldset class="control-group">
-          <legend>Mayúsculas</legend>
-          <div class="segmented" role="radiogroup" aria-label="Modo de mayúsculas">
-            <label class="segment">
-              <input type="radio" name="uppercaseMode" value="random" checked>
-              <span>Aleatoria</span>
-            </label>
-            <label class="segment">
-              <input type="radio" name="uppercaseMode" value="count">
-              <span>Cantidad fija</span>
-            </label>
-            <label class="segment">
-              <input type="radio" name="uppercaseMode" value="initials">
-              <span>Iniciales</span>
-            </label>
-            <label class="segment">
-              <input type="radio" name="uppercaseMode" value="none">
-              <span>Ninguna</span>
-            </label>
-          </div>
-
-          <div id="uppercase-count-row" class="subcontrol" hidden>
-            <div class="control-head">
-              <label for="uppercase-count">Palabras en mayúsculas</label>
-              <span id="uppercase-count-value" class="value-readout">1 palabra</span>
-            </div>
-            <input
-              type="range"
-              id="uppercase-count"
-              name="uppercaseCount"
-              min="1"
-              max="4"
-              step="1"
-              value="1"
-              aria-valuetext="1 palabra en mayúsculas"
-            >
-          </div>
-        </fieldset>
-
-        <fieldset class="control-group">
-          <legend>Símbolo separador</legend>
-          <div class="segmented segmented-wrap" role="radiogroup" aria-label="Tipo de separador">
-            <label class="segment">
-              <input type="radio" name="separatorPreset" value="-" checked>
-              <span>Guion (-)</span>
-            </label>
-            <label class="segment">
-              <input type="radio" name="separatorPreset" value="_">
-              <span>Guion bajo (_)</span>
-            </label>
-            <label class="segment">
-              <input type="radio" name="separatorPreset" value=".">
-              <span>Punto (.)</span>
-            </label>
-            <label class="segment">
-              <input type="radio" name="separatorPreset" value=" ">
-              <span>Espacio</span>
-            </label>
-            <label class="segment">
-              <input type="radio" name="separatorPreset" value="random-symbol">
-              <span>Símbolos al azar</span>
-            </label>
-            <label class="segment">
-              <input type="radio" name="separatorPreset" value="custom">
-              <span>Otro</span>
-            </label>
-          </div>
-
-          <div id="custom-separator-row" class="subcontrol custom-separator-row" hidden>
-            <label for="custom-separator">Carácter divisor</label>
-            <input
-              type="text"
-              id="custom-separator"
-              name="customSeparator"
-              maxlength="1"
-              value="#"
-              autocomplete="off"
-              spellcheck="false"
-              aria-label="Carácter separador personalizado"
-            >
-          </div>
-        </fieldset>
-
-        <div class="control-group">
-          <label class="toggle-row" for="include-number-word">
-            <span class="toggle-copy">
-              <span class="toggle-title">Incluir bloque numérico</span>
-              <span class="toggle-note">Agrega entre 4 y 6 dígitos como una palabra más.</span>
-            </span>
-            <input type="checkbox" id="include-number-word" name="includeNumberWord" checked>
-          </label>
-
-          <div id="number-options-row" class="subcontrol-grid">
-            <fieldset class="subfieldset">
-              <legend>Cantidad de dígitos</legend>
-              <div class="segmented" role="radiogroup" aria-label="Cantidad de dígitos">
-                <label class="segment">
-                  <input type="radio" name="numberLengthMode" value="random" checked>
-                  <span>4 a 6</span>
-                </label>
-                <label class="segment">
-                  <input type="radio" name="numberLengthMode" value="4">
-                  <span>4</span>
-                </label>
-                <label class="segment">
-                  <input type="radio" name="numberLengthMode" value="5">
-                  <span>5</span>
-                </label>
-                <label class="segment">
-                  <input type="radio" name="numberLengthMode" value="6">
-                  <span>6</span>
-                </label>
-              </div>
-            </fieldset>
-
-            <fieldset class="subfieldset">
-              <legend>Ubicación del número</legend>
-              <div class="segmented" role="radiogroup" aria-label="Ubicación del bloque numérico">
-                <label class="segment">
-                  <input type="radio" name="numberPosition" value="random" checked>
-                  <span>Aleatoria</span>
-                </label>
-                <label class="segment">
-                  <input type="radio" name="numberPosition" value="start">
-                  <span>Inicio</span>
-                </label>
-                <label class="segment">
-                  <input type="radio" name="numberPosition" value="end">
-                  <span>Final</span>
-                </label>
-              </div>
-            </fieldset>
-          </div>
-        </div>
-      </form>
-    </section>
-
-    <footer class="site-footer">
-      <p>
-        Diccionario de 16.384 palabras en español sin tildes ni ñ, equivalente a 14 bits por palabra.
-        Todo se genera en tu navegador con <code>crypto.getRandomValues</code> y sin peticiones externas.
-      </p>
-    </footer>
+      </section>
+    </div>
   </main>
 </body>
 </html>

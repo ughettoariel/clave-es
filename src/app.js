@@ -10,13 +10,13 @@ const optionsForm = document.getElementById("options-form");
 
 const wordCountInput = document.getElementById("word-count");
 const wordCountValue = document.getElementById("word-count-value");
-const uppercaseCountRow = document.getElementById("uppercase-count-row");
-const uppercaseCountInput = document.getElementById("uppercase-count");
-const uppercaseCountValue = document.getElementById("uppercase-count-value");
-const customSeparatorRow = document.getElementById("custom-separator-row");
+const uppercaseSelect = document.getElementById("uppercase-select");
+const separatorSelect = document.getElementById("separator-select");
 const customSeparatorInput = document.getElementById("custom-separator");
 const includeNumberInput = document.getElementById("include-number-word");
 const numberOptionsRow = document.getElementById("number-options-row");
+const numberLengthSelect = document.getElementById("number-length-select");
+const numberPositionSelect = document.getElementById("number-position-select");
 
 const copyTimers = new WeakMap();
 let lastAnnouncement = "";
@@ -27,17 +27,55 @@ function syncSliderVariables(slider) {
   slider.style.setProperty("--control-value", slider.value);
 }
 
-function getCheckedRadioValue(name, fallback) {
-  const checked = optionsForm.querySelector(`input[name="${name}"]:checked`);
-  return checked ? checked.value : fallback;
+function rebuildUppercaseOptions(wordCount) {
+  const previousValue = uppercaseSelect.value;
+  uppercaseSelect.textContent = "";
+
+  const entries = [{ value: "random", label: "Aleatoria" }];
+  for (let count = 1; count <= wordCount; count += 1) {
+    let label = `${count} palabras`;
+    if (count === 1) {
+      label = "1 palabra";
+    } else if (count === wordCount) {
+      label = `Todas (${wordCount})`;
+    }
+    entries.push({ value: `count:${count}`, label });
+  }
+  entries.push({ value: "initials", label: "Solo iniciales" });
+  entries.push({ value: "none", label: "Ninguna" });
+
+  const fragment = document.createDocumentFragment();
+  for (const entry of entries) {
+    const option = document.createElement("option");
+    option.value = entry.value;
+    option.textContent = entry.label;
+    fragment.append(option);
+  }
+  uppercaseSelect.append(fragment);
+
+  if (previousValue.startsWith("count:")) {
+    const previousCount = Number.parseInt(previousValue.slice(6), 10);
+    const clampedCount = Math.max(1, Math.min(wordCount, previousCount));
+    uppercaseSelect.value = `count:${clampedCount}`;
+  } else if (entries.some((entry) => entry.value === previousValue)) {
+    uppercaseSelect.value = previousValue;
+  } else {
+    uppercaseSelect.value = "random";
+  }
 }
 
 function readFormOptions() {
   const wordCount = Number.parseInt(wordCountInput.value, 10);
-  const uppercaseMode = getCheckedRadioValue("uppercaseMode", "random");
-  const uppercaseCount = Number.parseInt(uppercaseCountInput.value, 10);
-  const separatorPreset = getCheckedRadioValue("separatorPreset", "-");
+  const uppercaseSetting = uppercaseSelect.value;
 
+  let uppercaseMode = uppercaseSetting;
+  let uppercaseCount = 1;
+  if (uppercaseSetting.startsWith("count:")) {
+    uppercaseMode = "count";
+    uppercaseCount = Number.parseInt(uppercaseSetting.slice(6), 10);
+  }
+
+  const separatorPreset = separatorSelect.value;
   let separatorMode = "fixed";
   let separator = "-";
 
@@ -56,33 +94,21 @@ function readFormOptions() {
     separatorMode,
     separator,
     includeNumberWord: includeNumberInput.checked,
-    numberLengthMode: getCheckedRadioValue("numberLengthMode", "random"),
-    numberPosition: getCheckedRadioValue("numberPosition", "random"),
+    numberLengthMode: numberLengthSelect.value,
+    numberPosition: numberPositionSelect.value,
   };
 }
 
-function syncControlVisibility() {
+function syncControlState() {
   const wordCount = Number.parseInt(wordCountInput.value, 10);
-  wordCountValue.textContent = `${wordCount} palabras`;
+  wordCountValue.textContent = String(wordCount);
   wordCountInput.setAttribute("aria-valuetext", `${wordCount} palabras`);
   syncSliderVariables(wordCountInput);
 
-  uppercaseCountInput.max = String(wordCount);
-  if (Number.parseInt(uppercaseCountInput.value, 10) > wordCount) {
-    uppercaseCountInput.value = String(wordCount);
-  }
-  const uppercaseCount = Number.parseInt(uppercaseCountInput.value, 10);
-  const wordUnit = uppercaseCount === 1 ? "palabra" : "palabras";
-  uppercaseCountValue.textContent = `${uppercaseCount} ${wordUnit}`;
-  uppercaseCountInput.setAttribute("aria-valuetext", `${uppercaseCount} ${wordUnit} en mayúsculas`);
-  syncSliderVariables(uppercaseCountInput);
+  rebuildUppercaseOptions(wordCount);
 
-  const uppercaseMode = getCheckedRadioValue("uppercaseMode", "random");
-  uppercaseCountRow.hidden = uppercaseMode !== "count";
-
-  const separatorPreset = getCheckedRadioValue("separatorPreset", "-");
-  customSeparatorRow.hidden = separatorPreset !== "custom";
-
+  const isCustomSeparator = separatorSelect.value === "custom";
+  customSeparatorInput.hidden = !isCustomSeparator;
   numberOptionsRow.hidden = !includeNumberInput.checked;
 }
 
@@ -108,8 +134,9 @@ function renderResult(result) {
     maximumFractionDigits: 1,
   });
   strengthLabel.textContent = result.strength.label;
+  strengthLabel.dataset.level = result.strength.level;
   entropyValue.textContent = `${formattedBits} bits`;
-  lengthValue.textContent = `${result.characterCount} caracteres`;
+  lengthValue.textContent = `${result.characterCount} car.`;
 
   const meterPercent = Math.max(18, Math.min(100, Math.round((result.entropyBits / 100) * 100)));
   strengthFill.style.inlineSize = `${meterPercent}%`;
@@ -117,7 +144,7 @@ function renderResult(result) {
 }
 
 function regenerate() {
-  syncControlVisibility();
+  syncControlState();
   const result = generatePassphrase(readFormOptions());
   renderResult(result);
 }
@@ -181,7 +208,6 @@ async function copyFromTarget(button, target) {
   }
 }
 
-// Invoker Commands path (capture phase because `command` events do not bubble)
 document.addEventListener(
   "command",
   (event) => {
@@ -192,7 +218,6 @@ document.addEventListener(
   true
 );
 
-// Fallback for browsers without Invoker Commands, guarded so clicks never copy twice
 if (!("CommandEvent" in window)) {
   document.addEventListener("click", (event) => {
     if (event.defaultPrevented) {
@@ -216,7 +241,7 @@ optionsForm.addEventListener("input", (event) => {
   }
 });
 optionsForm.addEventListener("change", (event) => {
-  if (event.target.matches('input[type="radio"], input[type="checkbox"]')) {
+  if (event.target.matches('select, input[type="checkbox"]')) {
     regenerate();
   }
 });
