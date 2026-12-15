@@ -1,0 +1,11 @@
+{
+  "name": "clave-es",
+  "version": "1.0.0",
+  "description": "Client-side Spanish memorable passphrase generator with cryptographic randomness",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  },
+  "license": "MIT"
+}
