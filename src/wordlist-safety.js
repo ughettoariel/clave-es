@@ -144,6 +144,26 @@ export const BANNED_WORD_PATTERNS = Object.freeze([
   /^tumor/, /^ulcer/, /^varicel/, /^verrug/, /^viruel/, /^virus/, /^vodka/,
   /^vomit/, /^whisky/,
 
+  // Intimate anatomy, regional slang, bodily fluids, and clinical/dark terms
+  /^absces/, /^alzheim/, /^anal$/, /^anales$/, /^anemia/, /^aneurism/, /^apestos/,
+  /^axila/, /^bazo$/, /^biopsia/, /^bocio/, /^braguet/, /^cachond/, /^calentur/,
+  /^calzon/, /^carcin/, /^cochin/, /^cohabit/, /^cojon/, /^corse/, /^cremat/,
+  /^demenc/, /^disenter/, /^duoden/, /^emboli/, /^enema/, /^entierro/, /^escroful/,
+  /^escrot/, /^esofag/, /^esquelet/, /^estierc/, /^eunuc/, /^excita/, /^excre/,
+  /^exorcis/, /^faring/, /^feretr/, /^fibrom/, /^flato/, /^folla/, /^follon/,
+  /^fractur/, /^frigid/, /^garrapat/, /^gland/, /^guarr/, /^hediond/, /^hemofil/,
+  /^hernia/, /^higad/, /^himen/, /^icteric/, /^intestin/, /^isquemi/, /^jering/,
+  /^juanet/, /^lacta/, /^laring/, /^lavativ/, /^laxant/, /^lenceri/, /^libertin/,
+  /^lombriz/, /^lubric/, /^lucifer/, /^luxac/, /^malolien/, /^marran/, /^masoqu/,
+  /^meon/, /^miccion/, /^miopia/, /^momia/, /^moreton/, /^mugrient/, /^ojete/,
+  /^orto$/, /^ortos$/, /^orzuel/, /^osario/, /^ovul/, /^panteon/, /^papilom/,
+  /^pedorr/, /^pelv/, /^perin/, /^pipi$/, /^pito$/, /^pitos$/, /^polipo/,
+  /^pubi/, /^pudend/, /^purgan/, /^pustul/, /^quimio/, /^quirofan/, /^quiste/,
+  /^ranci/, /^raquit/, /^rectal/, /^sarcom/, /^sarn/, /^satir[oa]$/, /^seminal/,
+  /^septic/, /^sobac/, /^sudar/, /^sudor/, /^supur/, /^sutura/, /^tampon/,
+  /^tanga/, /^traser/, /^trombo$/, /^ureter/, /^uretr/, /^urinari/, /^urticari/,
+  /^uter/, /^vampir/, /^velori/, /^venere/, /^vesicul/, /^voyeur/, /^vudu/,
+
   // Substring catchers for prefixed or compound forms (e.g. homosexual, transexual, antidroga, etc.)
   /abus/, /asesin/, /bolud/, /cabron/, /cocain/, /concha/, /droga/, /erot/,
   /eyacul/, /fornic/, /genocid/, /gilipoll/, /heroin/, /incest/, /lesbi/,
