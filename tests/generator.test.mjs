@@ -60,6 +60,26 @@ test("Spanish wordlist contains zero unsafe, abusive, violent, or offensive word
   for (const term of forbiddenExamples) {
     assert.equal(wordSet.has(term), false, `Forbidden word present: ${term}`);
   }
+
+  // EFF clarity rule: avoid confusing Spanish homophone pairs appearing together
+  const homophonePairs = [
+    ["casa", "caza"],
+    ["vaca", "baca"],
+    ["tubo", "tuvo"],
+    ["bello", "vello"],
+    ["votar", "botar"],
+    ["abrazar", "abrasar"],
+    ["coser", "cocer"],
+    ["revelar", "rebelar"],
+    ["taza", "tasa"],
+  ];
+  for (const [primary, secondary] of homophonePairs) {
+    assert.equal(
+      wordSet.has(primary) && wordSet.has(secondary),
+      false,
+      `Confusing homophone pair both present: ${primary} / ${secondary}`
+    );
+  }
 });
 
 test("default options use hyphen separator and 4-to-6 digit numeric word", () => {
