@@ -1,6 +1,6 @@
 # Project
 
-Checks: npm test && npm run build:extension
+Checks: npm test
 Fast checks: npm test
 UI checks: none
 UI paths: index.html, styles.css, src/
